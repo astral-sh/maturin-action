@@ -723,9 +723,9 @@ async function dockerBuild(
     '  maturin_archive="$(mktemp)"',
     '  trap \'rm -f "$maturin_archive"\' EXIT',
     '  attempt=1',
-    // GitHub can return HTTP 618 for an expired release asset redirect. Retry
-    // the original URL, including in images without curl's --retry-all-errors.
-    `  until curl -fLsS -o "$maturin_archive" "${url}"; do`,
+    // Some build images lack curl's --retry-all-errors. Start each retry at
+    // the original release URL so it can get a fresh redirect.
+    `  until curl -fLsS --connect-timeout 30 --speed-time 30 --speed-limit 1 -o "$maturin_archive" "${url}"; do`,
     '    if (( attempt == 5 )); then exit 1; fi',
     '    delay=$(( 2 ** (attempt - 1) ))',
     '    (( attempt += 1 ))',
