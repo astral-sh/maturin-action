@@ -725,6 +725,9 @@ async function dockerBuild(
     '  attempt=1',
     // Some build images lack curl's --retry-all-errors. Start each retry at
     // the original release URL so it can get a fresh redirect.
+    // Bound connection setup and stalled transfers so the retry loop can
+    // recover from either. The low-speed limit lets downloads keep going
+    // while they make progress.
     `  until curl -fLsS --connect-timeout 30 --speed-time 30 --speed-limit 1 -o "$maturin_archive" "${url}"; do`,
     '    if (( attempt == 5 )); then exit 1; fi',
     '    delay=$(( 2 ** (attempt - 1) ))',
