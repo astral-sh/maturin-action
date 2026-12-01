@@ -719,7 +719,24 @@ async function dockerBuild(
     'export PATH="$PATH:/opt/python/cp37-cp37m/bin:/opt/python/cp38-cp38/bin:/opt/python/cp39-cp39/bin:/opt/python/cp310-cp310/bin:/opt/python/cp311-cp311/bin:/opt/python/cp312-cp312/bin"',
     // Install maturin
     'echo "::group::Install maturin"',
-    `curl -L ${url} | tar -xz -C /usr/local/bin`,
+    '(',
+    '  maturin_archive="$(mktemp)"',
+    '  trap \'rm -f "$maturin_archive"\' EXIT',
+    '  attempt=1',
+    // Some build images lack curl's --retry-all-errors. Start each retry at
+    // the original release URL so it can get a fresh redirect.
+    // Bound connection setup and stalled transfers so the retry loop can
+    // recover from either. The low-speed limit lets downloads keep going
+    // while they make progress.
+    `  until curl -fLsS --connect-timeout 30 --speed-time 30 --speed-limit 1 -o "$maturin_archive" "${url}"; do`,
+    '    if (( attempt == 5 )); then exit 1; fi',
+    '    delay=$(( 2 ** (attempt - 1) ))',
+    '    (( attempt += 1 ))',
+    '    echo "Retrying maturin download in ${delay}s (attempt ${attempt}/5)" >&2',
+    '    sleep "$delay"',
+    '  done',
+    '  tar -xzf "$maturin_archive" -C /usr/local/bin',
+    ')',
     'maturin --version || true',
     // Install uv
     'which uv > /dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh',
